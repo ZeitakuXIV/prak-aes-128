@@ -1,0 +1,549 @@
+openapi: 3.0.3
+info:
+  title: AES-128 Crypto Engine API
+  version: 1.0.0
+  description: >
+    API contract untuk backend kriptografi AES-128 (NIST FIPS-197) dan Step-by-Step Trace
+    pada proyek Praktikum Kriptografi. Dirancang agar frontend Next.js dapat langsung
+    merender matriks state 4x4 (row x col) tanpa konversi column-major manual.
+
+servers:
+  - url: http://localhost:3000
+    description: Local Next.js Dev Server
+
+tags:
+  - name: AES-128
+    description: Enkripsi, dekripsi, dan trace perhitungan per putaran
+
+paths:
+  /api/aes128/encrypt:
+    post:
+      tags:
+        - AES-128
+      summary: Enkripsi AES-128 + Step-by-Step Trace
+      description: >
+        Mengenkripsi plaintext (format hex atau utf8) menggunakan key 128-bit (16 byte).
+        Mengembalikan hasil ciphertext lengkap beserta trace blok pertama
+        (Key Expansion, Initial Round, Round 1-9 / Round 1 & Round 10 Final).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AesEncryptRequest"
+            examples:
+              fips197Vector:
+                summary: NIST FIPS-197 Appendix B Test Vector
+                value:
+                  input: "00112233445566778899aabbccddeeff"
+                  inputFormat: "hex"
+                  key: "000102030405060708090a0b0c0d0e0f"
+                  keyFormat: "hex"
+                  cipherMode: "ECB"
+                  padding: "none"
+                  traceScope: "all"
+              utf8WithPkcs7:
+                summary: Teks UTF-8 dengan PKCS#7 Padding
+                value:
+                  input: "Halo Kriptografi!"
+                  inputFormat: "utf8"
+                  key: "kunci-rahasia-16"
+                  keyFormat: "utf8"
+                  cipherMode: "ECB"
+                  padding: "pkcs7"
+                  traceScope: "required"
+      responses:
+        "200":
+          description: Enkripsi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AesTraceResponse"
+              examples:
+                fips197Sample:
+                  summary: Contoh Response FIPS-197 (diringkas pada Round 0 & 1)
+                  value:
+                    mode: "encrypt"
+                    algorithm: "AES-128"
+                    status: "success"
+                    meta:
+                      nb: 4
+                      nk: 4
+                      nr: 10
+                      cipherMode: "ECB"
+                      padding: "none"
+                      blockCount: 1
+                    result:
+                      outputHex: "69c4e0d86a7b0430d8cdb78070b4c55a"
+                      outputBase64: "acTg2Gp7BDDYzbeAcLTFWg=="
+                      firstBlockHex: "69c4e0d86a7b0430d8cdb78070b4c55a"
+                    keyExpansion:
+                      sampleWordIndex: 4
+                      sampleSteps:
+                        prevWordHex: "0c0d0e0f"
+                        rotWordHex: "0d0e0f0c"
+                        subWordHex: "d7ab76fe"
+                        rconHex: "01000000"
+                        xorRconHex: "d6ab76fe"
+                        baseWordHex: "00010203"
+                        resultWordHex: "d6aa74fd"
+                      roundKeys:
+                        - round: 0
+                          label: "K0 (Init Enkripsi / Final Dekripsi)"
+                          keyHex: "000102030405060708090a0b0c0d0e0f"
+                          matrix:
+                            - ["00", "04", "08", "0c"]
+                            - ["01", "05", "09", "0d"]
+                            - ["02", "06", "0a", "0e"]
+                            - ["03", "07", "0b", "0f"]
+                        - round: 1
+                          label: "K1 (Ronde 1 Enkripsi)"
+                          keyHex: "d6aa74fdd2af72fadaa678f1d6ab76fe"
+                          matrix:
+                            - ["d6", "d2", "da", "d6"]
+                            - ["aa", "af", "a6", "ab"]
+                            - ["74", "72", "78", "76"]
+                            - ["fd", "fa", "f1", "fe"]
+                    rounds:
+                      - index: 0
+                        type: "initial"
+                        label: "Initial Round"
+                        roundKeyHex: "000102030405060708090a0b0c0d0e0f"
+                        roundKeyMatrix:
+                          - ["00", "04", "08", "0c"]
+                          - ["01", "05", "09", "0d"]
+                          - ["02", "06", "0a", "0e"]
+                          - ["03", "07", "0b", "0f"]
+                        steps:
+                          - id: "0.1"
+                            operation: "AddRoundKey"
+                            before:
+                              - ["00", "44", "88", "cc"]
+                              - ["11", "55", "99", "dd"]
+                              - ["22", "66", "aa", "ee"]
+                              - ["33", "77", "bb", "ff"]
+                            roundKey:
+                              - ["00", "04", "08", "0c"]
+                              - ["01", "05", "09", "0d"]
+                              - ["02", "06", "0a", "0e"]
+                              - ["03", "07", "0b", "0f"]
+                            after:
+                              - ["00", "40", "80", "c0"]
+                              - ["10", "50", "90", "d0"]
+                              - ["20", "60", "a0", "e0"]
+                              - ["30", "70", "b0", "f0"]
+                            calculations:
+                              - "00⊕00=00"
+                              - "11⊕01=10"
+                              - "22⊕02=20"
+                              - "33⊕03=30"
+                      - index: 1
+                        type: "main"
+                        label: "Ronde 1"
+                        roundKeyHex: "d6aa74fdd2af72fadaa678f1d6ab76fe"
+                        roundKeyMatrix:
+                          - ["d6", "d2", "da", "d6"]
+                          - ["aa", "af", "a6", "ab"]
+                          - ["74", "72", "78", "76"]
+                          - ["fd", "fa", "f1", "fe"]
+                        steps:
+                          - id: "1.1"
+                            operation: "SubBytes"
+                            before:
+                              - ["00", "40", "80", "c0"]
+                              - ["10", "50", "90", "d0"]
+                              - ["20", "60", "a0", "e0"]
+                              - ["30", "70", "b0", "f0"]
+                            after:
+                              - ["63", "09", "cd", "ba"]
+                              - ["ca", "53", "60", "70"]
+                              - ["b7", "d0", "e0", "e1"]
+                              - ["04", "51", "e7", "8c"]
+                            calculations:
+                              - "SBox[00]→63"
+                              - "SBox[10]→ca"
+                              - "SBox[20]→b7"
+                              - "SBox[30]→04"
+        "400":
+          description: Input atau parameter tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: "error"
+                code: "INVALID_KEY_LENGTH"
+                message: "Key AES-128 harus tepat 16 byte (32 karakter hex)."
+
+  /api/aes128/decrypt:
+    post:
+      tags:
+        - AES-128
+      summary: Dekripsi AES-128 + Step-by-Step Trace
+      description: >
+        Mendekripsi ciphertext (hex atau base64) menggunakan key 128-bit (16 byte).
+        Mengembalikan plaintext hasil dekripsi beserta trace putaran dekripsi pada blok pertama.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AesDecryptRequest"
+            examples:
+              fips197Vector:
+                summary: Dekripsi NIST FIPS-197 Appendix B
+                value:
+                  input: "69c4e0d86a7b0430d8cdb78070b4c55a"
+                  inputFormat: "hex"
+                  key: "000102030405060708090a0b0c0d0e0f"
+                  keyFormat: "hex"
+                  cipherMode: "ECB"
+                  padding: "none"
+                  traceScope: "all"
+      responses:
+        "200":
+          description: Dekripsi berhasil
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AesTraceResponse"
+        "400":
+          description: Ciphertext, key, IV, atau padding tidak valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    HexByte:
+      type: string
+      pattern: "^[0-9a-fA-F]{2}$"
+      description: 1 byte direpresentasikan sebagai 2 karakter hex
+      example: "63"
+
+    Hex32:
+      type: string
+      pattern: "^[0-9a-fA-F]{32}$"
+      description: 16 byte (128-bit) direpresentasikan sebagai 32 karakter hex
+      example: "000102030405060708090a0b0c0d0e0f"
+
+    Matrix4x4:
+      type: array
+      minItems: 4
+      maxItems: 4
+      description: >
+        Matriks state 4x4 berurutan [row][col] (sudah ditata sesuai standar column-major AES).
+        Frontend tinggal render langsung per baris tanpa transpose ulang.
+      items:
+        type: array
+        minItems: 4
+        maxItems: 4
+        items:
+          $ref: "#/components/schemas/HexByte"
+
+    AesEncryptRequest:
+      type: object
+      required:
+        - input
+        - inputFormat
+        - key
+        - keyFormat
+      properties:
+        input:
+          type: string
+          description: Plaintext yang akan dienkripsi
+        inputFormat:
+          type: string
+          enum: ["hex", "utf8"]
+          description: Format input plaintext
+        key:
+          type: string
+          description: Cipher key 128-bit (harus menghasilkan tepat 16 byte)
+        keyFormat:
+          type: string
+          enum: ["hex", "utf8"]
+          description: Format cipher key
+        cipherMode:
+          type: string
+          enum: ["ECB", "CBC"]
+          default: "ECB"
+          description: Mode operasi blok cipher (sesuaikan dengan Panduan Project)
+        iv:
+          $ref: "#/components/schemas/Hex32"
+          description: Initialization Vector 16 byte (wajib jika cipherMode = CBC saat enkripsi manual, atau di-generate backend)
+        padding:
+          type: string
+          enum: ["none", "pkcs7"]
+          default: "pkcs7"
+          description: >
+            Skema padding. Gunakan "none" untuk test vector 16-byte mentah (FIPS-197),
+            atau "pkcs7" untuk teks panjang bebas.
+        traceScope:
+          type: string
+          enum: ["required", "all"]
+          default: "all"
+          description: >
+            "required" hanya mengembalikan Round 0, Round 1, dan Round 10 (sesuai minimal Slide 7);
+            "all" mengembalikan seluruh Round 0..10 (untuk tab navigasi UI).
+
+    AesDecryptRequest:
+      type: object
+      required:
+        - input
+        - inputFormat
+        - key
+        - keyFormat
+      properties:
+        input:
+          type: string
+          description: Ciphertext yang akan didekripsi
+        inputFormat:
+          type: string
+          enum: ["hex", "base64"]
+          description: Format input ciphertext
+        key:
+          type: string
+          description: Cipher key 128-bit (harus menghasilkan tepat 16 byte)
+        keyFormat:
+          type: string
+          enum: ["hex", "utf8"]
+        cipherMode:
+          type: string
+          enum: ["ECB", "CBC"]
+          default: "ECB"
+        iv:
+          $ref: "#/components/schemas/Hex32"
+          description: Initialization Vector 16 byte (wajib jika cipherMode = CBC)
+        padding:
+          type: string
+          enum: ["none", "pkcs7"]
+          default: "pkcs7"
+        traceScope:
+          type: string
+          enum: ["required", "all"]
+          default: "all"
+
+    AesTraceResponse:
+      type: object
+      required:
+        - mode
+        - algorithm
+        - status
+        - meta
+        - result
+        - keyExpansion
+        - rounds
+      properties:
+        mode:
+          type: string
+          enum: ["encrypt", "decrypt"]
+        algorithm:
+          type: string
+          enum: ["AES-128"]
+        status:
+          type: string
+          enum: ["success"]
+        meta:
+          type: object
+          required:
+            - nb
+            - nk
+            - nr
+            - cipherMode
+            - padding
+            - blockCount
+          properties:
+            nb:
+              type: integer
+              example: 4
+            nk:
+              type: integer
+              example: 4
+            nr:
+              type: integer
+              example: 10
+            cipherMode:
+              type: string
+              enum: ["ECB", "CBC"]
+            padding:
+              type: string
+              enum: ["none", "pkcs7"]
+            blockCount:
+              type: integer
+              minimum: 1
+            ivHex:
+              $ref: "#/components/schemas/Hex32"
+              description: Disertakan jika menggunakan mode CBC
+        result:
+          type: object
+          required:
+            - outputHex
+            - firstBlockHex
+          properties:
+            outputHex:
+              type: string
+              description: Seluruh hasil enkripsi/dekripsi dalam format hex
+            outputUtf8:
+              type: string
+              nullable: true
+              description: Hasil dekripsi dalam UTF-8 (khusus mode decrypt jika valid UTF-8)
+            outputBase64:
+              type: string
+              description: Hasil dalam format Base64 (opsional/berguna untuk tampilan)
+            firstBlockHex:
+              $ref: "#/components/schemas/Hex32"
+              description: Output blok pertama (16 byte) yang di-trace
+        keyExpansion:
+          $ref: "#/components/schemas/KeyExpansionTrace"
+        rounds:
+          type: array
+          description: Daftar ronde pada blok pertama (Round 0..10 atau subset sesuai traceScope)
+          items:
+            $ref: "#/components/schemas/Round"
+
+    KeyExpansionTrace:
+      type: object
+      required:
+        - sampleWordIndex
+        - sampleSteps
+        - roundKeys
+      properties:
+        sampleWordIndex:
+          type: integer
+          example: 4
+          description: Indeks word pertama hasil ekspansi (umumnya w[4]) untuk panel Tahap 0
+        sampleSteps:
+          type: object
+          required:
+            - prevWordHex
+            - rotWordHex
+            - subWordHex
+            - rconHex
+            - xorRconHex
+            - baseWordHex
+            - resultWordHex
+          properties:
+            prevWordHex:
+              type: string
+              example: "0c0d0e0f"
+            rotWordHex:
+              type: string
+              example: "0d0e0f0c"
+            subWordHex:
+              type: string
+              example: "d7ab76fe"
+            rconHex:
+              type: string
+              example: "01000000"
+            xorRconHex:
+              type: string
+              example: "d6ab76fe"
+            baseWordHex:
+              type: string
+              example: "00010203"
+            resultWordHex:
+              type: string
+              example: "d6aa74fd"
+        roundKeys:
+          type: array
+          minItems: 11
+          maxItems: 11
+          items:
+            type: object
+            required:
+              - round
+              - label
+              - keyHex
+              - matrix
+            properties:
+              round:
+                type: integer
+                minimum: 0
+                maximum: 10
+              label:
+                type: string
+              keyHex:
+                $ref: "#/components/schemas/Hex32"
+              matrix:
+                $ref: "#/components/schemas/Matrix4x4"
+
+    Round:
+      type: object
+      required:
+        - index
+        - type
+        - label
+        - roundKeyHex
+        - roundKeyMatrix
+        - steps
+      properties:
+        index:
+          type: integer
+          minimum: 0
+          maximum: 10
+        type:
+          type: string
+          enum: ["initial", "main", "final"]
+        label:
+          type: string
+          example: "Ronde 1"
+        roundKeyHex:
+          $ref: "#/components/schemas/Hex32"
+        roundKeyMatrix:
+          $ref: "#/components/schemas/Matrix4x4"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/Step"
+
+    Step:
+      type: object
+      required:
+        - id
+        - operation
+        - before
+        - after
+      properties:
+        id:
+          type: string
+          example: "1.1"
+        operation:
+          type: string
+          enum:
+            - "SubBytes"
+            - "ShiftRows"
+            - "MixColumns"
+            - "AddRoundKey"
+            - "InvSubBytes"
+            - "InvShiftRows"
+            - "InvMixColumns"
+        before:
+          $ref: "#/components/schemas/Matrix4x4"
+        after:
+          $ref: "#/components/schemas/Matrix4x4"
+        roundKey:
+          $ref: "#/components/schemas/Matrix4x4"
+          description: Hanya diisi pada operasi AddRoundKey
+        calculations:
+          type: array
+          description: Ringkasan perhitungan per-byte/per-baris untuk kartu UI (opsional)
+          items:
+            type: string
+
+    ErrorResponse:
+      type: object
+      required:
+        - status
+        - code
+        - message
+      properties:
+        status:
+          type: string
+          enum: ["error"]
+        code:
+          type: string
+          example: "INVALID_HEX_INPUT"
+        message:
+          type: string
+          example: "Input hex hanya boleh berisi karakter 0-9 dan a-f."
