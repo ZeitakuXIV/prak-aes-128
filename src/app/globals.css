@@ -1,26 +1,114 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #f5f5f7;
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-dark-secondary: #a1a1a6;
+  --accent-blue: #0071e3;
+  --accent-blue-link: #0066cc;
+  --accent-blue-dark: #2997ff;
+
+  --radius-btn: 9999px;
+  --radius-card: 22px;
+  --radius-input: 12px;
+  --radius-cell: 9px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Apple REA + Liquid Glass Canvas */
+.aes-canvas {
+  background-color: #f5f5f7;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(10, 132, 255, 0.10), transparent 70%),
+    radial-gradient(circle at 85% 15%, rgba(0, 113, 227, 0.05), transparent 45%);
+}
+
+/* Liquid Glass Card */
+.glass-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(29, 29, 31, 0.07);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(29, 29, 31, 0.04),
+    0 12px 32px -8px rgba(29, 29, 31, 0.06);
+}
+
+/* Subtle inner panel inside glass card */
+.glass-subpanel {
+  background: rgba(245, 245, 247, 0.72);
+  border: 1px solid rgba(29, 29, 31, 0.06);
+  border-radius: 14px;
+}
+
+/* Dark Pro Output Card */
+.dark-pro-card {
+  background:
+    radial-gradient(circle at 92% 8%, rgba(41, 151, 255, 0.14), transparent 48%),
+    linear-gradient(160deg, #1d1d1f 0%, #0e0f14 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 20px 44px -12px rgba(14, 15, 20, 0.35);
+}
+
+/* Glossy Apple Blue Pill CTA */
+.btn-apple-primary {
+  background: linear-gradient(180deg, #1488ff 0%, #006ae0 100%);
+  color: #ffffff;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.38),
+    0 4px 12px -2px rgba(0, 113, 227, 0.34);
+  transition: transform 140ms ease-out, box-shadow 140ms ease-out, filter 140ms ease-out;
+}
+
+.btn-apple-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    0 6px 16px -2px rgba(0, 113, 227, 0.42);
+}
+
+.btn-apple-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-apple-secondary {
+  background: rgba(255, 255, 255, 0.85);
+  color: #1d1d1f;
+  border: 1px solid rgba(29, 29, 31, 0.11);
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(29, 29, 31, 0.04);
+  transition: transform 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.btn-apple-secondary:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: rgba(29, 29, 31, 0.18);
+}
+
+.btn-apple-secondary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
