@@ -414,59 +414,116 @@ components:
           example: 4
           description: Indeks word pertama hasil ekspansi (umumnya w[4]) untuk panel Tahap 0
         sampleSteps:
-          type: object
-          required:
-            - prevWordHex
-            - rotWordHex
-            - subWordHex
-            - rconHex
-            - xorRconHex
-            - baseWordHex
-            - resultWordHex
-          properties:
-            prevWordHex:
-              type: string
-              example: "0c0d0e0f"
-            rotWordHex:
-              type: string
-              example: "0d0e0f0c"
-            subWordHex:
-              type: string
-              example: "d7ab76fe"
-            rconHex:
-              type: string
-              example: "01000000"
-            xorRconHex:
-              type: string
-              example: "d6ab76fe"
-            baseWordHex:
-              type: string
-              example: "00010203"
-            resultWordHex:
-              type: string
-              example: "d6aa74fd"
+          $ref: "#/components/schemas/KeyExpansionSampleSteps"
         roundKeys:
           type: array
           minItems: 11
           maxItems: 11
           items:
-            type: object
-            required:
-              - round
-              - label
-              - keyHex
-              - matrix
-            properties:
-              round:
-                type: integer
-                minimum: 0
-                maximum: 10
-              label:
-                type: string
-              keyHex:
-                $ref: "#/components/schemas/Hex32"
-              matrix:
-                $ref: "#/components/schemas/Matrix4x4"
+            $ref: "#/components/schemas/RoundKeyEntry"
+        rconTable:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/RconEntry"
+
+    KeyExpansionSampleSteps:
+      type: object
+      required:
+        - prevWordHex
+        - rotWordHex
+        - subWordHex
+        - rconHex
+        - xorRconHex
+        - baseWordHex
+        - resultWordHex
+      properties:
+        prevWordHex:
+          type: string
+          example: "0c0d0e0f"
+        rotWordHex:
+          type: string
+          example: "0d0e0f0c"
+        subWordHex:
+          type: string
+          example: "d7ab76fe"
+        rconHex:
+          type: string
+          example: "01000000"
+        xorRconHex:
+          type: string
+          example: "d6ab76fe"
+        baseWordHex:
+          type: string
+          example: "00010203"
+        resultWordHex:
+          type: string
+          example: "d6aa74fd"
+
+    RoundKeyEntry:
+      type: object
+      required: [round, label, keyHex, matrix]
+      properties:
+        round:
+          type: integer
+          minimum: 0
+          maximum: 10
+        label:
+          type: string
+        keyHex:
+          $ref: "#/components/schemas/Hex32"
+        matrix:
+          $ref: "#/components/schemas/Matrix4x4"
+        derivation:
+          $ref: "#/components/schemas/RoundKeyDerivation"
+
+    RoundKeyDerivation:
+      type: object
+      required: [firstWordIndex, firstWordSteps, otherWords]
+      properties:
+        firstWordIndex:
+          type: integer
+        firstWordSteps:
+          $ref: "#/components/schemas/KeyExpansionSampleSteps"
+        otherWords:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/RoundKeyWordXor"
+
+    RoundKeyWordXor:
+      type: object
+      required: [wordIndex, baseWordIndex, prevWordIndex, baseWordHex, prevWordHex, resultWordHex]
+      properties:
+        wordIndex:
+          type: integer
+        baseWordIndex:
+          type: integer
+        prevWordIndex:
+          type: integer
+        baseWordHex:
+          type: string
+        prevWordHex:
+          type: string
+        resultWordHex:
+          type: string
+
+    RconEntry:
+      type: object
+      required: [round, rcByteHex, wordHex, formula]
+      properties:
+        round:
+          type: integer
+          minimum: 1
+          maximum: 10
+        rcByteHex:
+          type: string
+        wordHex:
+          type: string
+        formula:
+          type: string
 
     Round:
       type: object

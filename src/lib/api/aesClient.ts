@@ -1,3 +1,4 @@
+import { buildRconTable, RCON } from "@/lib/crypto/gf256";
 import type {
   AesDecryptRequest,
   AesEncryptRequest,
@@ -155,7 +156,6 @@ const INV_SBOX = (() => {
   return inv;
 })();
 
-const RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
 
 function hexByte(b: number): string {
   return (b & 0xff).toString(16).padStart(2, "0");
@@ -249,7 +249,7 @@ function expandKey(keyBytes: Uint8Array): { roundKeysBytes: Uint8Array[]; trace:
     if (i % 4 === 0) {
       const rot = new Uint8Array([temp[1], temp[2], temp[3], temp[0]]);
       const sub = new Uint8Array([SBOX[rot[0]], SBOX[rot[1]], SBOX[rot[2]], SBOX[rot[3]]]);
-      const rconVal = RCON[roundIdx - 1];
+      const rconVal = RCON[roundIdx];
       const xorRcon = new Uint8Array([sub[0] ^ rconVal, sub[1], sub[2], sub[3]]);
 
       temp.set(xorRcon);
@@ -338,6 +338,7 @@ function expandKey(keyBytes: Uint8Array): { roundKeysBytes: Uint8Array[]; trace:
         resultWordHex,
       },
       roundKeys,
+      rconTable: buildRconTable(),
     },
   };
 }

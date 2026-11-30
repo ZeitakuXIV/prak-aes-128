@@ -58,11 +58,32 @@ describe("AES-128 FIPS-197 Appendix B test vector", () => {
       resultWordHex: "d6aa74fd",
     });
     expect(res.keyExpansion.roundKeys).toHaveLength(11);
+    const { rconTable, roundKeys } = res.keyExpansion;
+    expect(rconTable?.map(({ rcByteHex }) => rcByteHex)).toEqual([
+      "01", "02", "04", "08", "10", "20", "40", "80", "1b", "36",
+    ]);
+    expect(rconTable?.[8]).toEqual({
+      round: 9,
+      rcByteHex: "1b",
+      wordHex: "1b000000",
+      formula: "xtime(80) = 1b",
+    });
+    for (const entry of roundKeys.slice(1)) {
+      expect(entry.derivation?.firstWordIndex).toBe(entry.round * 4);
+      expect(entry.derivation?.firstWordSteps.rconHex).toBe(rconTable?.[entry.round - 1].wordHex);
+      expect(entry.derivation?.otherWords).toHaveLength(3);
+    }
+    expect(roundKeys[10].derivation?.firstWordSteps.rconHex).toBe("36000000");
     expect(res.keyExpansion.roundKeys[10].keyHex).toBe(
       "13111d7fe3944a17f307a78b4d2b30c5",
     );
 
     expect(res.rounds).toHaveLength(11);
+    for (const { steps } of res.rounds) {
+      for (const step of steps) {
+        expect(step.calculations).toHaveLength(step.operation.endsWith("ShiftRows") ? 4 : 16);
+      }
+    }
     expect(res.rounds[0].steps[0].after).toEqual([
       ["00", "40", "80", "c0"],
       ["10", "50", "90", "d0"],
@@ -115,6 +136,11 @@ describe("AES-128 FIPS-197 Appendix B test vector", () => {
 
     expect(dec.result.outputHex).toBe(FIPS_PLAINTEXT);
     expect(dec.rounds).toHaveLength(11);
+    for (const { steps } of dec.rounds) {
+      for (const step of steps) {
+        expect(step.calculations).toHaveLength(step.operation.endsWith("ShiftRows") ? 4 : 16);
+      }
+    }
     expect(dec.rounds[0].roundKeyHex).toBe("13111d7fe3944a17f307a78b4d2b30c5");
     expect(dec.rounds[10].steps[2].after).toEqual([
       ["00", "44", "88", "cc"],

@@ -1,4 +1,4 @@
-import { RCON, SBOX } from "./gf256";
+import { buildRconTable, RCON, SBOX } from "./gf256";
 import {
   byteMatrixToHexMatrix,
   bytesToByteMatrix,
@@ -159,6 +159,7 @@ export function expandKey(
       sampleWordIndex: 4,
       sampleSteps: sampleSteps!,
       roundKeys,
+      rconTable: buildRconTable(),
     },
   };
 }

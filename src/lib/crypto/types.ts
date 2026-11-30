@@ -91,7 +91,15 @@ export interface RoundKeyEntry {
   derivation?: RoundKeyDerivation;
 }
 
+export interface RconEntry {
+  round: number;
+  rcByteHex: string;
+  wordHex: string;
+  formula: string;
+}
+
 export interface KeyExpansionTrace {
+  rconTable?: RconEntry[];
   sampleWordIndex: number;
   sampleSteps: KeyExpansionSampleSteps;
   roundKeys: RoundKeyEntry[];

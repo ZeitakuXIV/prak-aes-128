@@ -1,3 +1,5 @@
+import type { RconEntry } from "./types";
+
 /**
  * Multiply a byte by x (0x02) in GF(2^8) modulo x^8 + x^4 + x^3 + x + 1 (0x11b).
  */
@@ -52,6 +54,24 @@ export const INV_SBOX: readonly number[] = (() => {
 })();
 
 /** Round constants Rcon[1..10] (most significant byte of each 32-bit word). */
-export const RCON: readonly number[] = [
-  0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36,
-];
+export const RCON: readonly number[] = (() => {
+  const constants = [0, 1];
+  for (let round = 2; round <= 10; round++) {
+    constants.push(xtime(constants[round - 1]));
+  }
+  return constants;
+})();
+
+export function buildRconTable(): RconEntry[] {
+  const toHex = (byte: number) => byte.toString(16).padStart(2, "0");
+  return RCON.slice(1).map((byte, index) => {
+    const round = index + 1;
+    const rcByteHex = toHex(byte);
+    return {
+      round,
+      rcByteHex,
+      wordHex: rcByteHex + "000000",
+      formula: round === 1 ? "rc[1] = 01" : `xtime(${toHex(RCON[round - 1])}) = ${rcByteHex}`,
+    };
+  });
+}
