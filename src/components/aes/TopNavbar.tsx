@@ -17,33 +17,9 @@ export function TopNavbar({ dataSource }: TopNavbarProps) {
           </span>
         </div>
 
-        <nav
-          aria-label="Navigasi utama"
-          className="hidden md:flex items-center gap-1.5 text-[13px]"
-        >
-          <a
-            href="#simulator"
-            className="rounded-full bg-[#1D1D1F]/[0.06] px-3.5 py-1.5 font-semibold text-[#1D1D1F] transition-colors hover:bg-[#1D1D1F]/10"
-          >
-            Simulator
-          </a>
-          <a
-            href="#key-expansion"
-            className="rounded-full px-3.5 py-1.5 font-medium text-[#6E6E73] transition-colors hover:bg-[#1D1D1F]/[0.05] hover:text-[#1D1D1F]"
-          >
-            Key Expansion
-          </a>
-          <a
-            href="#alur-fips"
-            className="rounded-full px-3.5 py-1.5 font-medium text-[#6E6E73] transition-colors hover:bg-[#1D1D1F]/[0.05] hover:text-[#1D1D1F]"
-          >
-            Alur FIPS-197
-          </a>
-        </nav>
-
         <div className="flex items-center gap-2 shrink-0">
           <span className="font-mono text-[11px] font-medium text-[#6E6E73]">
-            Standard NIST FIPS-197
+            Project Praktikum Kriptografi
           </span>
           {dataSource === "fallback" ? (
             <span className="hidden sm:inline rounded-full bg-[#0071E3]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[#0066CC]">

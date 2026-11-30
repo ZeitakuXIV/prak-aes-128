@@ -3,11 +3,14 @@ import type {
   AesEncryptRequest,
   AesErrorResponse,
   AesTraceResponse,
+  KeyExpansionSampleSteps,
   KeyExpansionTrace,
   Matrix4x4,
   MatrixRow,
   Round,
+  RoundKeyDerivation,
   RoundKeyEntry,
+  RoundKeyWordXor,
   Step,
 } from "@/lib/crypto/types";
 
@@ -234,34 +237,61 @@ function expandKey(keyBytes: Uint8Array): { roundKeysBytes: Uint8Array[]; trace:
   let baseWordHex = "";
   let resultWordHex = "";
 
+  const firstWordStepsByRound = new Map<number, KeyExpansionSampleSteps>();
+  const otherWordsByRound = new Map<number, RoundKeyWordXor[]>();
+
   for (let i = 4; i < 44; i++) {
     const prev = w.slice((i - 1) * 4, i * 4);
     const base = w.slice((i - 4) * 4, (i - 3) * 4);
     const temp = new Uint8Array(prev);
+    const roundIdx = Math.floor(i / 4);
 
     if (i % 4 === 0) {
       const rot = new Uint8Array([temp[1], temp[2], temp[3], temp[0]]);
       const sub = new Uint8Array([SBOX[rot[0]], SBOX[rot[1]], SBOX[rot[2]], SBOX[rot[3]]]);
-      const rconVal = RCON[i / 4 - 1];
+      const rconVal = RCON[roundIdx - 1];
       const xorRcon = new Uint8Array([sub[0] ^ rconVal, sub[1], sub[2], sub[3]]);
 
-      if (i === 4) {
-        prevWordHex = bytesToHex(prev);
-        rotWordHex = bytesToHex(rot);
-        subWordHex = bytesToHex(sub);
-        rconHex = `${hexByte(rconVal)}000000`;
-        xorRconHex = bytesToHex(xorRcon);
-        baseWordHex = bytesToHex(base);
-      }
       temp.set(xorRcon);
-    }
 
-    for (let j = 0; j < 4; j++) {
-      w[i * 4 + j] = base[j] ^ temp[j];
-    }
+      for (let j = 0; j < 4; j++) {
+        w[i * 4 + j] = base[j] ^ temp[j];
+      }
+      const nextWordHex = bytesToHex(w.slice(i * 4, (i + 1) * 4));
+      const steps: KeyExpansionSampleSteps = {
+        prevWordHex: bytesToHex(prev),
+        rotWordHex: bytesToHex(rot),
+        subWordHex: bytesToHex(sub),
+        rconHex: `${hexByte(rconVal)}000000`,
+        xorRconHex: bytesToHex(xorRcon),
+        baseWordHex: bytesToHex(base),
+        resultWordHex: nextWordHex,
+      };
+      firstWordStepsByRound.set(roundIdx, steps);
 
-    if (i === 4) {
-      resultWordHex = bytesToHex(w.slice(16, 20));
+      if (i === 4) {
+        prevWordHex = steps.prevWordHex;
+        rotWordHex = steps.rotWordHex;
+        subWordHex = steps.subWordHex;
+        rconHex = steps.rconHex;
+        xorRconHex = steps.xorRconHex;
+        baseWordHex = steps.baseWordHex;
+        resultWordHex = steps.resultWordHex;
+      }
+    } else {
+      for (let j = 0; j < 4; j++) {
+        w[i * 4 + j] = base[j] ^ temp[j];
+      }
+      const list = otherWordsByRound.get(roundIdx) ?? [];
+      list.push({
+        wordIndex: i,
+        baseWordIndex: i - 4,
+        prevWordIndex: i - 1,
+        baseWordHex: bytesToHex(base),
+        prevWordHex: bytesToHex(prev),
+        resultWordHex: bytesToHex(w.slice(i * 4, (i + 1) * 4)),
+      });
+      otherWordsByRound.set(roundIdx, list);
     }
   }
 
@@ -276,11 +306,21 @@ function expandKey(keyBytes: Uint8Array): { roundKeysBytes: Uint8Array[]; trace:
         : r === 10
           ? "K10 (Final Enkripsi / Init Dekripsi)"
           : `K${r} (Ronde ${r})`;
+    const firstWordSteps = firstWordStepsByRound.get(r);
+    const derivation: RoundKeyDerivation | undefined = firstWordSteps
+      ? {
+          firstWordIndex: r * 4,
+          firstWordSteps,
+          otherWords: otherWordsByRound.get(r) ?? [],
+        }
+      : undefined;
+
     roundKeys.push({
       round: r,
       label,
       keyHex: bytesToHex(slice),
       matrix: stateToMatrix(slice),
+      ...(derivation ? { derivation } : {}),
     });
   }
 
@@ -307,7 +347,7 @@ function addRoundKey(state: Uint8Array, rk: Uint8Array): { next: Uint8Array; cal
   const calcs: string[] = [];
   for (let i = 0; i < 16; i++) {
     next[i] = state[i] ^ rk[i];
-    if (i < 4) calcs.push(`${hexByte(state[i])}⊕${hexByte(rk[i])}=${hexByte(next[i])}`);
+    calcs.push(`${hexByte(state[i])}⊕${hexByte(rk[i])}=${hexByte(next[i])}`);
   }
   return { next, calcs };
 }
@@ -317,7 +357,7 @@ function subBytes(state: Uint8Array): { next: Uint8Array; calcs: string[] } {
   const calcs: string[] = [];
   for (let i = 0; i < 16; i++) {
     next[i] = SBOX[state[i]];
-    if (i < 4) calcs.push(`SBox[${hexByte(state[i])}]→${hexByte(next[i])}`);
+    calcs.push(`SBox[${hexByte(state[i])}]→${hexByte(next[i])}`);
   }
   return { next, calcs };
 }
@@ -327,7 +367,7 @@ function invSubBytes(state: Uint8Array): { next: Uint8Array; calcs: string[] } {
   const calcs: string[] = [];
   for (let i = 0; i < 16; i++) {
     next[i] = INV_SBOX[state[i]];
-    if (i < 4) calcs.push(`InvSBox[${hexByte(state[i])}]→${hexByte(next[i])}`);
+    calcs.push(`InvSBox[${hexByte(state[i])}]→${hexByte(next[i])}`);
   }
   return { next, calcs };
 }
@@ -370,44 +410,51 @@ function invShiftRows(state: Uint8Array): { next: Uint8Array; calcs: string[] } 
 
 function mixColumns(state: Uint8Array): { next: Uint8Array; calcs: string[] } {
   const next = new Uint8Array(16);
+  const calcs: string[] = [];
+  const coeffs = [
+    [0x02, 0x03, 0x01, 0x01],
+    [0x01, 0x02, 0x03, 0x01],
+    [0x01, 0x01, 0x02, 0x03],
+    [0x03, 0x01, 0x01, 0x02],
+  ];
   for (let c = 0; c < 4; c++) {
-    const a0 = state[c * 4];
-    const a1 = state[c * 4 + 1];
-    const a2 = state[c * 4 + 2];
-    const a3 = state[c * 4 + 3];
-    next[c * 4] = xtime(a0) ^ xtime(a1) ^ a1 ^ a2 ^ a3;
-    next[c * 4 + 1] = a0 ^ xtime(a1) ^ xtime(a2) ^ a2 ^ a3;
-    next[c * 4 + 2] = a0 ^ a1 ^ xtime(a2) ^ xtime(a3) ^ a3;
-    next[c * 4 + 3] = xtime(a0) ^ a0 ^ a1 ^ a2 ^ xtime(a3);
+    const col = [state[c * 4], state[c * 4 + 1], state[c * 4 + 2], state[c * 4 + 3]];
+    next[c * 4] = xtime(col[0]) ^ xtime(col[1]) ^ col[1] ^ col[2] ^ col[3];
+    next[c * 4 + 1] = col[0] ^ xtime(col[1]) ^ xtime(col[2]) ^ col[2] ^ col[3];
+    next[c * 4 + 2] = col[0] ^ col[1] ^ xtime(col[2]) ^ xtime(col[3]) ^ col[3];
+    next[c * 4 + 3] = xtime(col[0]) ^ col[0] ^ col[1] ^ col[2] ^ xtime(col[3]);
+    for (let r = 0; r < 4; r++) {
+      const terms = coeffs[r].map((coef, idx) => {
+        const val = hexByte(col[idx]);
+        return coef === 1 ? val : `(${hexByte(coef)}·${val})`;
+      });
+      calcs.push(`${terms.join("⊕")}=${hexByte(next[c * 4 + r])}`);
+    }
   }
-  return {
-    next,
-    calcs: [
-      `GF(2⁸) Col 0: [${hexByte(next[0])},${hexByte(next[1])},${hexByte(next[2])},${hexByte(next[3])}]`,
-      `GF(2⁸) Col 1: [${hexByte(next[4])},${hexByte(next[5])},${hexByte(next[6])},${hexByte(next[7])}]`,
-    ],
-  };
+  return { next, calcs };
 }
 
 function invMixColumns(state: Uint8Array): { next: Uint8Array; calcs: string[] } {
   const next = new Uint8Array(16);
+  const calcs: string[] = [];
+  const coeffs = [
+    [0x0e, 0x0b, 0x0d, 0x09],
+    [0x09, 0x0e, 0x0b, 0x0d],
+    [0x0d, 0x09, 0x0e, 0x0b],
+    [0x0b, 0x0d, 0x09, 0x0e],
+  ];
   for (let c = 0; c < 4; c++) {
-    const s0 = state[c * 4];
-    const s1 = state[c * 4 + 1];
-    const s2 = state[c * 4 + 2];
-    const s3 = state[c * 4 + 3];
-    next[c * 4] = gmul(s0, 0x0e) ^ gmul(s1, 0x0b) ^ gmul(s2, 0x0d) ^ gmul(s3, 0x09);
-    next[c * 4 + 1] = gmul(s0, 0x09) ^ gmul(s1, 0x0e) ^ gmul(s2, 0x0b) ^ gmul(s3, 0x0d);
-    next[c * 4 + 2] = gmul(s0, 0x0d) ^ gmul(s1, 0x09) ^ gmul(s2, 0x0e) ^ gmul(s3, 0x0b);
-    next[c * 4 + 3] = gmul(s0, 0x0b) ^ gmul(s1, 0x0d) ^ gmul(s2, 0x09) ^ gmul(s3, 0x0e);
+    const col = [state[c * 4], state[c * 4 + 1], state[c * 4 + 2], state[c * 4 + 3]];
+    next[c * 4] = gmul(col[0], 0x0e) ^ gmul(col[1], 0x0b) ^ gmul(col[2], 0x0d) ^ gmul(col[3], 0x09);
+    next[c * 4 + 1] = gmul(col[0], 0x09) ^ gmul(col[1], 0x0e) ^ gmul(col[2], 0x0b) ^ gmul(col[3], 0x0d);
+    next[c * 4 + 2] = gmul(col[0], 0x0d) ^ gmul(col[1], 0x09) ^ gmul(col[2], 0x0e) ^ gmul(col[3], 0x0b);
+    next[c * 4 + 3] = gmul(col[0], 0x0b) ^ gmul(col[1], 0x0d) ^ gmul(col[2], 0x09) ^ gmul(col[3], 0x0e);
+    for (let r = 0; r < 4; r++) {
+      const terms = coeffs[r].map((coef, idx) => `(${hexByte(coef)}·${hexByte(col[idx])})`);
+      calcs.push(`${terms.join("⊕")}=${hexByte(next[c * 4 + r])}`);
+    }
   }
-  return {
-    next,
-    calcs: [
-      `InvGF(2⁸) Col 0: [${hexByte(next[0])},${hexByte(next[1])},${hexByte(next[2])},${hexByte(next[3])}]`,
-      `InvGF(2⁸) Col 1: [${hexByte(next[4])},${hexByte(next[5])},${hexByte(next[6])},${hexByte(next[7])}]`,
-    ],
-  };
+  return { next, calcs };
 }
 
 function parseKey16(key: string, keyFormat: "hex" | "utf8"): Uint8Array {
@@ -609,7 +656,34 @@ function decryptBlock(block: Uint8Array, roundKeys: Uint8Array[], recordTrace: b
   return { output: state, rounds };
 }
 
+function xorBlock16(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(16);
+  for (let i = 0; i < 16; i++) out[i] = a[i] ^ b[i];
+  return out;
+}
+
+function parseIv16(iv: string | undefined, required: boolean): Uint8Array | undefined {
+  if (!iv || !iv.trim()) {
+    if (required) {
+      throw new AesClientError(
+        "MISSING_IV",
+        "Mode CBC membutuhkan parameter 'iv' (16 byte / 32 karakter hex)."
+      );
+    }
+    return undefined;
+  }
+  const bytes = hexToBytes(iv);
+  if (bytes.length !== 16) {
+    throw new AesClientError(
+      "INVALID_IV_LENGTH",
+      "IV harus tepat 16 byte (32 karakter hex)."
+    );
+  }
+  return bytes;
+}
+
 function simulateLocalEncrypt(req: AesEncryptRequest): AesTraceResponse {
+  const cipherMode = req.cipherMode ?? "ECB";
   const padding = req.padding ?? (req.inputFormat === "hex" ? "none" : "pkcs7");
   const keyBytes = parseKey16(req.key, req.keyFormat);
   const rawInput =
@@ -631,19 +705,33 @@ function simulateLocalEncrypt(req: AesEncryptRequest): AesTraceResponse {
     padded = rawInput;
   }
 
+  let ivBytes: Uint8Array | undefined;
+  if (cipherMode === "CBC") {
+    ivBytes = parseIv16(req.iv, false);
+    if (!ivBytes) {
+      ivBytes = new Uint8Array(16);
+      crypto.getRandomValues(ivBytes);
+    }
+  }
+
   const { roundKeysBytes, trace } = expandKey(keyBytes);
   const blockCount = padded.length / 16;
   const output = new Uint8Array(padded.length);
   let firstRounds: Round[] = [];
+  let prevBlock = ivBytes;
 
   for (let b = 0; b < blockCount; b++) {
+    const plainBlock = padded.slice(b * 16, (b + 1) * 16);
+    const blockIn =
+      cipherMode === "CBC" && prevBlock ? xorBlock16(plainBlock, prevBlock) : plainBlock;
     const { output: outBlock, rounds } = encryptBlock(
-      padded.slice(b * 16, (b + 1) * 16),
+      blockIn,
       roundKeysBytes,
       b === 0
     );
     output.set(outBlock, b * 16);
     if (b === 0) firstRounds = rounds;
+    prevBlock = outBlock;
   }
 
   return {
@@ -654,9 +742,10 @@ function simulateLocalEncrypt(req: AesEncryptRequest): AesTraceResponse {
       nb: 4,
       nk: 4,
       nr: 10,
-      cipherMode: req.cipherMode ?? "ECB",
+      cipherMode,
       padding,
       blockCount,
+      ...(ivBytes ? { ivHex: bytesToHex(ivBytes) } : {}),
     },
     result: {
       outputHex: bytesToHex(output),
@@ -669,6 +758,7 @@ function simulateLocalEncrypt(req: AesEncryptRequest): AesTraceResponse {
 }
 
 function simulateLocalDecrypt(req: AesDecryptRequest): AesTraceResponse {
+  const cipherMode = req.cipherMode ?? "ECB";
   const padding = req.padding ?? "none";
   const keyBytes = parseKey16(req.key, req.keyFormat);
   const rawInput =
@@ -681,19 +771,26 @@ function simulateLocalDecrypt(req: AesDecryptRequest): AesTraceResponse {
     );
   }
 
+  const ivBytes = cipherMode === "CBC" ? parseIv16(req.iv, true) : undefined;
+
   const { roundKeysBytes, trace } = expandKey(keyBytes);
   const blockCount = rawInput.length / 16;
   const output = new Uint8Array(rawInput.length);
   let firstRounds: Round[] = [];
+  let prevCipher = ivBytes;
 
   for (let b = 0; b < blockCount; b++) {
+    const cipherBlock = rawInput.slice(b * 16, (b + 1) * 16);
     const { output: outBlock, rounds } = decryptBlock(
-      rawInput.slice(b * 16, (b + 1) * 16),
+      cipherBlock,
       roundKeysBytes,
       b === 0
     );
-    output.set(outBlock, b * 16);
+    const plainBlock =
+      cipherMode === "CBC" && prevCipher ? xorBlock16(outBlock, prevCipher) : outBlock;
+    output.set(plainBlock, b * 16);
     if (b === 0) firstRounds = rounds;
+    prevCipher = cipherBlock;
   }
 
   let unpadded = output;
@@ -725,9 +822,10 @@ function simulateLocalDecrypt(req: AesDecryptRequest): AesTraceResponse {
       nb: 4,
       nk: 4,
       nr: 10,
-      cipherMode: req.cipherMode ?? "ECB",
+      cipherMode,
       padding,
       blockCount,
+      ...(ivBytes ? { ivHex: bytesToHex(ivBytes) } : {}),
     },
     result: {
       outputHex: bytesToHex(unpadded),

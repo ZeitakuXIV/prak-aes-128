@@ -8,7 +8,9 @@ import {
 import type {
   KeyExpansionSampleSteps,
   KeyExpansionTrace,
+  RoundKeyDerivation,
   RoundKeyEntry,
+  RoundKeyWordXor,
 } from "./types";
 
 type Word4 = [number, number, number, number];
@@ -74,34 +76,52 @@ export function expandKey(
   }
 
   let sampleSteps: KeyExpansionSampleSteps | null = null;
+  const firstWordStepsByRound = new Map<number, KeyExpansionSampleSteps>();
+  const otherWordsByRound = new Map<number, RoundKeyWordXor[]>();
 
   for (let i = 4; i < 44; i++) {
     const prev = words[i - 1];
+    const base = words[i - 4];
     let temp: Word4 = [...prev] as Word4;
+    const roundIdx = Math.floor(i / 4);
 
     if (i % 4 === 0) {
       const rotated = rotWord(prev);
       const subbed = subWord(rotated);
-      const rconWord: Word4 = [RCON[i / 4], 0, 0, 0];
+      const rconWord: Word4 = [RCON[roundIdx], 0, 0, 0];
       const xorRcon = xorWords(subbed, rconWord);
       temp = xorRcon;
 
-      const nextWord = xorWords(words[i - 4], temp);
+      const nextWord = xorWords(base, temp);
       words.push(nextWord);
 
+      const steps: KeyExpansionSampleSteps = {
+        prevWordHex: wordToHex(prev),
+        rotWordHex: wordToHex(rotated),
+        subWordHex: wordToHex(subbed),
+        rconHex: wordToHex(rconWord),
+        xorRconHex: wordToHex(xorRcon),
+        baseWordHex: wordToHex(base),
+        resultWordHex: wordToHex(nextWord),
+      };
+      firstWordStepsByRound.set(roundIdx, steps);
+
       if (i === 4) {
-        sampleSteps = {
-          prevWordHex: wordToHex(prev),
-          rotWordHex: wordToHex(rotated),
-          subWordHex: wordToHex(subbed),
-          rconHex: wordToHex(rconWord),
-          xorRconHex: wordToHex(xorRcon),
-          baseWordHex: wordToHex(words[0]),
-          resultWordHex: wordToHex(nextWord),
-        };
+        sampleSteps = steps;
       }
     } else {
-      words.push(xorWords(words[i - 4], temp));
+      const nextWord = xorWords(base, temp);
+      words.push(nextWord);
+      const list = otherWordsByRound.get(roundIdx) ?? [];
+      list.push({
+        wordIndex: i,
+        baseWordIndex: i - 4,
+        prevWordIndex: i - 1,
+        baseWordHex: wordToHex(base),
+        prevWordHex: wordToHex(prev),
+        resultWordHex: wordToHex(nextWord),
+      });
+      otherWordsByRound.set(roundIdx, list);
     }
   }
 
@@ -115,11 +135,21 @@ export function expandKey(
       rkBytes.set(word, w * 4);
     }
     roundKeysBytes.push(rkBytes);
+    const firstWordSteps = firstWordStepsByRound.get(r);
+    const derivation: RoundKeyDerivation | undefined = firstWordSteps
+      ? {
+          firstWordIndex: r * 4,
+          firstWordSteps,
+          otherWords: otherWordsByRound.get(r) ?? [],
+        }
+      : undefined;
+
     roundKeys.push({
       round: r,
       label: roundKeyLabel(r, mode),
       keyHex: bytesToHex(rkBytes),
       matrix: byteMatrixToHexMatrix(bytesToByteMatrix(rkBytes)),
+      ...(derivation ? { derivation } : {}),
     });
   }
 

@@ -8,7 +8,11 @@ import {
   decryptAes128,
   encryptAes128,
 } from "@/lib/api/aesClient";
-import type { AesTraceResponse } from "@/lib/crypto/types";
+import type {
+  AesTraceResponse,
+  CipherMode,
+  PaddingScheme,
+} from "@/lib/crypto/types";
 import {
   ControlOutputDeck,
   type DecryptInputFormat,
@@ -22,7 +26,10 @@ import {
   type SimulatorMode,
 } from "@/components/aes/HeroModeSwitcher";
 import { ProcessStages } from "@/components/aes/ProcessStages";
-import { RoundNavigator } from "@/components/aes/RoundNavigator";
+import {
+  RoundNavigator,
+  type StageSelection,
+} from "@/components/aes/RoundNavigator";
 import {
   ToastNotification,
   type ToastState,
@@ -43,14 +50,18 @@ export default function HomePage() {
   >("hex");
   const [keyValue, setKeyValue] = useState<string>(NIST_VECTOR.keyHex);
   const [keyFormat, setKeyFormat] = useState<KeyFormat>("hex");
+  const [cipherMode, setCipherMode] = useState<CipherMode>("ECB");
+  const [padding, setPadding] = useState<PaddingScheme>("none");
+  const [ivValue, setIvValue] = useState<string>("");
 
-  const [selectedRound, setSelectedRound] = useState<number>(1);
+  const [selectedStage, setSelectedStage] = useState<StageSelection>(1);
   const [trace, setTrace] = useState<AesTraceResponse | null>(null);
   const [dataSource, setDataSource] = useState<"api" | "fallback" | null>(null);
   const [roundTrip, setRoundTrip] = useState<RoundTripStatus | null>(null);
 
   const [inputError, setInputError] = useState<string | null>(null);
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [ivError, setIvError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -75,11 +86,15 @@ export default function HomePage() {
       val: string,
       fmt: EncryptInputFormat | DecryptInputFormat,
       key: string,
-      kFmt: KeyFormat
+      kFmt: KeyFormat,
+      cMode: CipherMode,
+      pad: PaddingScheme,
+      iv: string
     ): boolean => {
       let ok = true;
       const trimmedVal = val.trim();
       const trimmedKey = key.trim();
+      const trimmedIv = iv.trim();
 
       if (!trimmedVal) {
         setInputError("Input blok data tidak boleh kosong.");
@@ -89,9 +104,22 @@ export default function HomePage() {
         if (!/^[0-9a-fA-F]+$/.test(clean)) {
           setInputError("Input hex hanya boleh berisi karakter 0-9 dan a-f.");
           ok = false;
-        } else if (clean.length % 32 !== 0) {
+        } else if (clean.length % 2 !== 0) {
+          setInputError("Input hex harus berjumlah genap (2 karakter per byte).");
+          ok = false;
+        } else if ((targetMode === "decrypt" || pad === "none") && clean.length % 32 !== 0) {
           setInputError(
             "Input hex harus kelipatan 32 karakter (16 byte / 128-bit per blok)."
+          );
+          ok = false;
+        } else {
+          setInputError(null);
+        }
+      } else if (fmt === "utf8" && targetMode === "encrypt" && pad === "none") {
+        const len = new TextEncoder().encode(val).length;
+        if (len === 0 || len % 16 !== 0) {
+          setInputError(
+            `Dengan padding None, teks UTF-8 harus kelipatan 16 byte (saat ini ${len} byte). Aktifkan PKCS#7 untuk panjang bebas.`
           );
           ok = false;
         } else {
@@ -141,6 +169,25 @@ export default function HomePage() {
         }
       }
 
+      if (cMode === "CBC") {
+        const cleanIv = trimmedIv.replace(/\s+/g, "");
+        if (!cleanIv) {
+          if (targetMode === "decrypt") {
+            setIvError("Mode CBC dekripsi membutuhkan IV 32 karakter hex (16 byte).");
+            ok = false;
+          } else {
+            setIvError(null);
+          }
+        } else if (!/^[0-9a-fA-F]{32}$/.test(cleanIv)) {
+          setIvError("IV harus tepat 32 karakter hex (16 byte / 128-bit).");
+          ok = false;
+        } else {
+          setIvError(null);
+        }
+      } else {
+        setIvError(null);
+      }
+
       return ok;
     },
     []
@@ -153,14 +200,17 @@ export default function HomePage() {
       fmt: EncryptInputFormat | DecryptInputFormat,
       key: string,
       kFmt: KeyFormat,
+      cMode: CipherMode,
+      pad: PaddingScheme,
+      iv: string,
       notify = false
     ) => {
-      if (!validateFields(targetMode, val, fmt, key, kFmt)) {
+      if (!validateFields(targetMode, val, fmt, key, kFmt, cMode, pad, iv)) {
         if (notify) {
           showToast(
             "error",
             "Input Tidak Valid",
-            "Periksa kembali format blok data dan cipher key 128-bit."
+            "Periksa kembali blok data, cipher key, atau parameter IV."
           );
         }
         return;
@@ -177,6 +227,7 @@ export default function HomePage() {
       try {
         const cleanInput = fmt === "hex" ? val.replace(/\s+/g, "") : val;
         const cleanKey = kFmt === "hex" ? key.replace(/\s+/g, "") : key;
+        const cleanIv = cMode === "CBC" ? iv.replace(/\s+/g, "") : "";
 
         const res =
           targetMode === "encrypt"
@@ -186,8 +237,9 @@ export default function HomePage() {
                   inputFormat: fmt as EncryptInputFormat,
                   key: cleanKey,
                   keyFormat: kFmt,
-                  cipherMode: "ECB",
-                  padding: fmt === "hex" ? "none" : "pkcs7",
+                  cipherMode: cMode,
+                  ...(cMode === "CBC" && cleanIv ? { iv: cleanIv } : {}),
+                  padding: pad,
                   traceScope: "all",
                 },
                 controller.signal
@@ -198,8 +250,9 @@ export default function HomePage() {
                   inputFormat: fmt as DecryptInputFormat,
                   key: cleanKey,
                   keyFormat: kFmt,
-                  cipherMode: "ECB",
-                  padding: "none",
+                  cipherMode: cMode,
+                  ...(cMode === "CBC" && cleanIv ? { iv: cleanIv } : {}),
+                  padding: pad,
                   traceScope: "all",
                 },
                 controller.signal
@@ -207,6 +260,9 @@ export default function HomePage() {
 
         setTrace(res.data);
         setDataSource(res.source);
+        if (cMode === "CBC" && res.data.meta.ivHex) {
+          setIvValue(res.data.meta.ivHex);
+        }
 
         if (notify) {
           showToast(
@@ -274,8 +330,13 @@ export default function HomePage() {
     setMode(nextMode);
     setInputError(null);
     setKeyError(null);
+    setIvError(null);
     setApiError(null);
     setRoundTrip(null);
+
+    const nextCipherMode = trace?.meta.cipherMode ?? cipherMode;
+    const nextPadding = trace?.meta.padding ?? padding;
+    const nextIv = trace?.meta.ivHex ?? ivValue;
 
     const nextFormat: EncryptInputFormat | DecryptInputFormat = "hex";
     const nextInput =
@@ -285,9 +346,21 @@ export default function HomePage() {
           ? trace.result.outputHex
           : NIST_VECTOR.plaintextHex;
 
+    setCipherMode(nextCipherMode);
+    setPadding(nextPadding);
+    setIvValue(nextIv);
     setInputFormat(nextFormat);
     setInputValue(nextInput);
-    void executeAes(nextMode, nextInput, nextFormat, keyValue, keyFormat);
+    void executeAes(
+      nextMode,
+      nextInput,
+      nextFormat,
+      keyValue,
+      keyFormat,
+      nextCipherMode,
+      nextPadding,
+      nextIv
+    );
   };
 
   const handleRoundTripTest = async () => {
@@ -297,14 +370,19 @@ export default function HomePage() {
 
     try {
       const cleanKey = keyFormat === "hex" ? keyValue.replace(/\s+/g, "") : keyValue;
+      const activeCipherMode = trace.meta.cipherMode;
+      const activePadding = trace.meta.padding;
+      const activeIv = trace.meta.ivHex;
+
       if (mode === "encrypt") {
         const res = await decryptAes128({
           input: trace.result.outputHex,
           inputFormat: "hex",
           key: cleanKey,
           keyFormat,
-          cipherMode: "ECB",
-          padding: trace.meta.padding,
+          cipherMode: activeCipherMode,
+          ...(activeIv ? { iv: activeIv } : {}),
+          padding: activePadding,
           traceScope: "required",
         });
 
@@ -328,8 +406,9 @@ export default function HomePage() {
           inputFormat: "hex",
           key: cleanKey,
           keyFormat,
-          cipherMode: "ECB",
-          padding: "none",
+          cipherMode: activeCipherMode,
+          ...(activeIv ? { iv: activeIv } : {}),
+          padding: activePadding,
           traceScope: "required",
         });
 
@@ -365,15 +444,29 @@ export default function HomePage() {
     }
   };
 
+  const handleGenerateIv = () => {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
+      ""
+    );
+    setIvValue(hex);
+    setIvError(null);
+  };
+
   const handleFillNist = () => {
     const nextInput =
       mode === "encrypt" ? NIST_VECTOR.plaintextHex : NIST_VECTOR.ciphertextHex;
     setInputFormat("hex");
     setKeyFormat("hex");
+    setCipherMode("ECB");
+    setPadding("none");
+    setIvValue("");
     setInputValue(nextInput);
     setKeyValue(NIST_VECTOR.keyHex);
     setInputError(null);
     setKeyError(null);
+    setIvError(null);
     setApiError(null);
     setRoundTrip(null);
   };
@@ -381,8 +474,11 @@ export default function HomePage() {
   const handleReset = () => {
     setInputValue("");
     setKeyValue("");
+    setIvValue("");
+    setTrace(null);
     setInputError(null);
     setKeyError(null);
+    setIvError(null);
     setApiError(null);
     setRoundTrip(null);
   };
@@ -394,6 +490,8 @@ export default function HomePage() {
 
   const isNistInput =
     trace !== null &&
+    trace.meta.cipherMode === "ECB" &&
+    trace.meta.padding === "none" &&
     cleanCurrentKey === NIST_VECTOR.keyHex &&
     ((mode === "encrypt" && cleanCurrentInput === NIST_VECTOR.plaintextHex) ||
       (mode === "decrypt" && cleanCurrentInput === NIST_VECTOR.ciphertextHex));
@@ -417,7 +515,7 @@ export default function HomePage() {
       <TopNavbar dataSource={dataSource} />
       <ToastNotification toast={toast} onClose={() => setToast(null)} />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6 min-w-0">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 sm:px-6 min-w-0">
         <HeroModeSwitcher mode={mode} onModeChange={handleModeChange} />
 
         {dataSource === "fallback" ? (
@@ -441,8 +539,12 @@ export default function HomePage() {
             inputFormat={inputFormat}
             keyValue={keyValue}
             keyFormat={keyFormat}
+            cipherMode={cipherMode}
+            padding={padding}
+            ivValue={ivValue}
             inputError={inputError}
             keyError={keyError}
+            ivError={ivError}
             apiError={apiError}
             isLoading={isLoading}
             trace={trace}
@@ -451,10 +553,17 @@ export default function HomePage() {
             onInputChange={(val) => {
               setInputValue(val);
               if (inputError) setInputError(null);
+              if (!val.trim()) {
+                setTrace(null);
+                setRoundTrip(null);
+              }
             }}
             onInputFormatChange={(fmt) => {
               setInputFormat(fmt);
               setInputError(null);
+              if (mode === "encrypt") {
+                setPadding(fmt === "utf8" ? "pkcs7" : "none");
+              }
             }}
             onKeyChange={(val) => {
               setKeyValue(val);
@@ -464,6 +573,19 @@ export default function HomePage() {
               setKeyFormat(fmt);
               setKeyError(null);
             }}
+            onCipherModeChange={(nextCm) => {
+              setCipherMode(nextCm);
+              setIvError(null);
+            }}
+            onPaddingChange={(nextPad) => {
+              setPadding(nextPad);
+              setInputError(null);
+            }}
+            onIvChange={(val) => {
+              setIvValue(val);
+              if (ivError) setIvError(null);
+            }}
+            onGenerateIv={handleGenerateIv}
             onSubmit={() =>
               void executeAes(
                 mode,
@@ -471,6 +593,9 @@ export default function HomePage() {
                 inputFormat,
                 keyValue,
                 keyFormat,
+                cipherMode,
+                padding,
+                ivValue,
                 true
               )
             }
@@ -479,19 +604,23 @@ export default function HomePage() {
             onReset={handleReset}
           />
 
-          <RoundNavigator
-            mode={mode}
-            selectedRound={selectedRound}
-            onSelectRound={setSelectedRound}
-          />
-
-          {trace ? (
-            <ProcessStages
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr] items-start">
+            <RoundNavigator
               mode={mode}
-              trace={trace}
-              selectedRound={selectedRound}
+              selectedStage={selectedStage}
+              onSelectStage={setSelectedStage}
             />
-          ) : null}
+
+            <div className="min-w-0">
+              {trace ? (
+                <ProcessStages
+                  mode={mode}
+                  trace={trace}
+                  selectedStage={selectedStage}
+                />
+              ) : null}
+            </div>
+          </div>
         </div>
       </main>
     </div>

@@ -68,11 +68,27 @@ export interface KeyExpansionSampleSteps {
   resultWordHex: string;
 }
 
+export interface RoundKeyWordXor {
+  wordIndex: number;
+  baseWordIndex: number;
+  prevWordIndex: number;
+  baseWordHex: string;
+  prevWordHex: string;
+  resultWordHex: string;
+}
+
+export interface RoundKeyDerivation {
+  firstWordIndex: number;
+  firstWordSteps: KeyExpansionSampleSteps;
+  otherWords: RoundKeyWordXor[];
+}
+
 export interface RoundKeyEntry {
   round: number;
   label: string;
   keyHex: Hex32;
   matrix: Matrix4x4;
+  derivation?: RoundKeyDerivation;
 }
 
 export interface KeyExpansionTrace {

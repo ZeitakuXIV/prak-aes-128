@@ -5,13 +5,18 @@ import {
   ArrowLeftRight,
   CheckCircle2,
   Copy,
+  Dices,
   KeyRound,
   Lock,
   RotateCcw,
   Sparkles,
   Unlock,
 } from "lucide-react";
-import type { AesTraceResponse } from "@/lib/crypto/types";
+import type {
+  AesTraceResponse,
+  CipherMode,
+  PaddingScheme,
+} from "@/lib/crypto/types";
 import type { SimulatorMode } from "./HeroModeSwitcher";
 
 export type EncryptInputFormat = "hex" | "utf8";
@@ -35,8 +40,12 @@ interface ControlOutputDeckProps {
   inputFormat: EncryptInputFormat | DecryptInputFormat;
   keyValue: string;
   keyFormat: KeyFormat;
+  cipherMode: CipherMode;
+  padding: PaddingScheme;
+  ivValue: string;
   inputError: string | null;
   keyError: string | null;
+  ivError: string | null;
   apiError: string | null;
   isLoading: boolean;
   trace: AesTraceResponse | null;
@@ -46,6 +55,10 @@ interface ControlOutputDeckProps {
   onInputFormatChange: (fmt: EncryptInputFormat | DecryptInputFormat) => void;
   onKeyChange: (val: string) => void;
   onKeyFormatChange: (fmt: KeyFormat) => void;
+  onCipherModeChange: (mode: CipherMode) => void;
+  onPaddingChange: (padding: PaddingScheme) => void;
+  onIvChange: (val: string) => void;
+  onGenerateIv: () => void;
   onSubmit: () => void;
   onRoundTripTest: () => void;
   onFillNist: () => void;
@@ -79,8 +92,12 @@ export function ControlOutputDeck({
   inputFormat,
   keyValue,
   keyFormat,
+  cipherMode,
+  padding,
+  ivValue,
   inputError,
   keyError,
+  ivError,
   apiError,
   isLoading,
   trace,
@@ -90,6 +107,10 @@ export function ControlOutputDeck({
   onInputFormatChange,
   onKeyChange,
   onKeyFormatChange,
+  onCipherModeChange,
+  onPaddingChange,
+  onIvChange,
+  onGenerateIv,
   onSubmit,
   onRoundTripTest,
   onFillNist,
@@ -287,6 +308,107 @@ export function ControlOutputDeck({
             ) : null}
           </div>
 
+          {/* Mode Operasi & Padding */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#1D1D1F]/[0.07] bg-white/60 px-3.5 py-2">
+              <span className="text-[12px] font-semibold text-[#1D1D1F]">
+                Mode Operasi
+              </span>
+              <div className="inline-flex rounded-full bg-[#1D1D1F]/[0.05] p-[2px]">
+                {(["ECB", "CBC"] as CipherMode[]).map((cm) => (
+                  <button
+                    key={cm}
+                    type="button"
+                    onClick={() => onCipherModeChange(cm)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      cipherMode === cm
+                        ? "bg-white text-[#1D1D1F] shadow-xs"
+                        : "text-[#6E6E73] hover:text-[#1D1D1F]"
+                    }`}
+                  >
+                    {cm}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-[12px] border border-[#1D1D1F]/[0.07] bg-white/60 px-3.5 py-2">
+              <span className="text-[12px] font-semibold text-[#1D1D1F]">
+                Padding
+              </span>
+              <div className="inline-flex rounded-full bg-[#1D1D1F]/[0.05] p-[2px]">
+                {(
+                  [
+                    { value: "none", label: "None" },
+                    { value: "pkcs7", label: "PKCS#7" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onPaddingChange(opt.value)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      padding === opt.value
+                        ? "bg-white text-[#1D1D1F] shadow-xs"
+                        : "text-[#6E6E73] hover:text-[#1D1D1F]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* IV Input (CBC Mode only) */}
+          {cipherMode === "CBC" ? (
+            <div>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="aes-iv-input"
+                  className="text-[12px] font-semibold text-[#1D1D1F]"
+                >
+                  Initialization Vector / IV (128-bit Hex)
+                  {isEncrypt ? (
+                    <span className="ml-1.5 font-normal text-[#6E6E73]">
+                      (opsional, kosong = acak CSPRNG)
+                    </span>
+                  ) : null}
+                </label>
+
+                {isEncrypt ? (
+                  <button
+                    type="button"
+                    onClick={onGenerateIv}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#0066CC] transition-colors hover:bg-[#0071E3]/18 cursor-pointer"
+                  >
+                    <Dices className="h-3 w-3" aria-hidden="true" />
+                    <span>Acak IV</span>
+                  </button>
+                ) : null}
+              </div>
+
+              <input
+                id="aes-iv-input"
+                type="text"
+                value={ivValue}
+                onChange={(e) => onIvChange(e.target.value)}
+                placeholder="0102 0304 0506 0708 090A 0B0C 0D0E 0F10"
+                spellCheck={false}
+                className={`w-full rounded-[12px] border bg-white/90 px-3.5 py-2.5 font-mono text-[13.5px] font-medium text-[#1D1D1F] placeholder:text-[#A1A1A6] shadow-[inset_0_1px_3px_rgba(0,0,0,0.03)] focus:outline-none focus:ring-2 transition-colors ${
+                  ivError
+                    ? "border-red-500/60 focus:ring-red-500/20"
+                    : "border-[#1D1D1F]/10 focus:border-[#0071E3] focus:ring-[#0071E3]/20"
+                }`}
+              />
+              {ivError ? (
+                <p role="alert" className="mt-1.5 text-[12px] text-red-600">
+                  {ivError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           {apiError ? (
             <div
               role="alert"
@@ -357,119 +479,135 @@ export function ControlOutputDeck({
       </form>
 
       {/* Right Column (~40% / 5 cols): Dark Pro Output Card */}
-      <div className="dark-pro-card px-6 py-[22px] lg:col-span-5 flex flex-col justify-between text-white min-w-0">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-mono text-[11px] font-medium uppercase tracking-[0.8px] text-[#A1A1A6]">
-              {isEncrypt
-                ? "HASIL ENKRIPSI · CIPHERTEXT"
-                : "HASIL DEKRIPSI · PLAINTEXT PULIH"}
-            </span>
-
-            <button
-              type="button"
-              onClick={handleCopy}
-              disabled={!trace}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.08] px-3 py-1 text-[11.5px] font-medium text-white transition-colors hover:bg-white/[0.15] cursor-pointer disabled:opacity-40"
-            >
-              {copied ? (
-                <>
-                  <CheckCircle2
-                    className="h-3.5 w-3.5 text-[#2997FF]"
-                    aria-hidden="true"
-                  />
-                  <span>Tersalin</span>
-                </>
-              ) : (
-                <>
-                  <Copy
-                    className="h-3.5 w-3.5 text-[#A1A1A6]"
-                    aria-hidden="true"
-                  />
-                  <span>Salin</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Main Hex Output */}
-          <div className="font-mono text-[20px] sm:text-[22px] font-semibold leading-[1.45] tracking-[0.5px] text-white tabular-nums break-words">
-            {trace ? formatHexGroups(trace.result.outputHex) : "—"}
-          </div>
-
-          {!isEncrypt && trace?.result.outputUtf8 ? (
-            <div className="text-[12px] text-[#A1A1A6]">
-              UTF-8:{" "}
-              <span className="font-mono text-white/90 break-all">
-                {trace.result.outputUtf8}
-              </span>
-            </div>
-          ) : null}
-
-          <div className="h-px bg-white/10" />
-
-          {nistCheck ? (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.7px] text-[#A1A1A6]">
-                  STANDAR NIST FIPS-197 (APPENDIX B)
+      {(() => {
+        const hasOutput = Boolean(trace && inputValue.trim());
+        return (
+          <div className="dark-pro-card px-6 py-[22px] lg:col-span-5 flex flex-col justify-between text-white min-w-0">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[11px] font-medium uppercase tracking-[0.8px] text-[#A1A1A6]">
+                  {isEncrypt
+                    ? "HASIL ENKRIPSI · CIPHERTEXT"
+                    : "HASIL DEKRIPSI · PLAINTEXT PULIH"}
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1 text-[11.5px] font-semibold ${
-                    nistCheck.matched ? "text-[#2997FF]" : "text-red-400"
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {nistCheck.matched ? "Identik 100%" : "Tidak Sesuai"}
-                  </span>
-                </span>
+
+                {hasOutput ? (
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.08] px-3 py-1 text-[11.5px] font-medium text-white transition-colors hover:bg-white/[0.15] cursor-pointer"
+                  >
+                    {copied ? (
+                      <>
+                        <CheckCircle2
+                          className="h-3.5 w-3.5 text-[#2997FF]"
+                          aria-hidden="true"
+                        />
+                        <span>Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy
+                          className="h-3.5 w-3.5 text-[#A1A1A6]"
+                          aria-hidden="true"
+                        />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
+                ) : null}
               </div>
-              <div className="rounded-[10px] border border-white/10 bg-black/35 px-3.5 py-2 font-mono text-[12px] text-white/80 tabular-nums break-words">
-                Target: {formatHexGroups(nistCheck.expectedHex)}
-              </div>
-            </div>
-          ) : null}
 
-          {/* Round-trip Verification Block */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.7px] text-[#A1A1A6]">
-                {isEncrypt
-                  ? "VERIFIKASI DEKRIPSI (K10 → K0)"
-                  : "VERIFIKASI CIPHERTEXT (K0 → K10)"}
-              </span>
+              {hasOutput && trace ? (
+                <>
+                  {/* Main Hex Output */}
+                  <div className="font-mono text-[20px] sm:text-[22px] font-semibold leading-[1.45] tracking-[0.5px] text-white tabular-nums break-words">
+                    {formatHexGroups(trace.result.outputHex)}
+                  </div>
 
-              {roundTrip ? (
-                <span
-                  className={`inline-flex items-center gap-1 text-[11.5px] font-semibold ${
-                    roundTrip.verified ? "text-[#2997FF]" : "text-amber-300"
-                  }`}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{roundTrip.verified ? "Cocok 100%" : "Tidak Cocok"}</span>
-                </span>
+                  {!isEncrypt && trace.result.outputUtf8 !== undefined && trace.result.outputUtf8 !== null ? (
+                    <div className="text-[12px] text-[#A1A1A6]">
+                      UTF-8:{" "}
+                      <span className="font-mono text-white/90 break-all">
+                        {trace.result.outputUtf8}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {trace.meta.ivHex ? (
+                    <div className="text-[12px] text-[#A1A1A6]">
+                      IV (CBC):{" "}
+                      <span className="font-mono text-white/90 tabular-nums break-all">
+                        {formatHexGroups(trace.meta.ivHex)}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  <div className="h-px bg-white/10" />
+
+                  {nistCheck ? (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.7px] text-[#A1A1A6]">
+                          STANDAR NIST FIPS-197 (APPENDIX B)
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11.5px] font-semibold ${
+                            nistCheck.matched ? "text-[#2997FF]" : "text-red-400"
+                          }`}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {nistCheck.matched ? "Identik 100%" : "Tidak Sesuai"}
+                          </span>
+                        </span>
+                      </div>
+                      <div className="rounded-[10px] border border-white/10 bg-black/35 px-3.5 py-2 font-mono text-[12px] text-white/80 tabular-nums break-words">
+                        Target: {formatHexGroups(nistCheck.expectedHex)}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Round-trip Verification Block */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10.5px] font-medium uppercase tracking-[0.7px] text-[#A1A1A6]">
+                        {isEncrypt
+                          ? "VERIFIKASI DEKRIPSI (K10 → K0)"
+                          : "VERIFIKASI CIPHERTEXT (K0 → K10)"}
+                      </span>
+
+                      {roundTrip ? (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[11.5px] font-semibold ${
+                            roundTrip.verified ? "text-[#2997FF]" : "text-amber-300"
+                          }`}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {roundTrip.verified ? "Cocok 100%" : "Tidak Cocok"}
+                          </span>
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="rounded-[10px] border border-white/10 bg-black/35 px-3.5 py-2.5 font-mono text-[12.5px] text-white/85 tabular-nums break-words">
+                      {roundTrip?.verifiedHex
+                        ? formatHexGroups(roundTrip.verifiedHex)
+                        : formatHexGroups(
+                            inputFormat === "hex"
+                              ? inputValue
+                              : trace.result.firstBlockHex
+                          )}
+                    </div>
+                  </div>
+                </>
               ) : null}
             </div>
 
-            <div className="rounded-[10px] border border-white/10 bg-black/35 px-3.5 py-2.5 font-mono text-[12.5px] text-white/85 tabular-nums break-words">
-              {roundTrip?.verifiedHex
-                ? formatHexGroups(roundTrip.verifiedHex)
-                : trace
-                  ? formatHexGroups(
-                      inputFormat === "hex" ? inputValue : trace.result.firstBlockHex
-                    )
-                  : "Klik Uji Dekripsi / Uji Enkripsi untuk verifikasi"}
-            </div>
           </div>
-        </div>
-
-        {/* Metadata Footer */}
-        <div className="mt-4 pt-3 border-t border-white/10 font-mono text-[11px] text-[#A1A1A6] tabular-nums">
-          Nb = {trace?.meta.nb ?? 4} (128-bit)  ·  Nk = {trace?.meta.nk ?? 4} (128-bit)  ·  Nr ={" "}
-          {trace?.meta.nr ?? 10} Ronde
-        </div>
-      </div>
+        );
+      })()}
     </section>
   );
 }

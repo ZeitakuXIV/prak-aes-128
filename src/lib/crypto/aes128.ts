@@ -101,7 +101,7 @@ function buildCalculations(
   if (op === "SubBytes" || op === "InvSubBytes") {
     const label = op === "SubBytes" ? "SBox" : "InvSBox";
     const items: string[] = [];
-    for (let c = 0; c < 2; c++) {
+    for (let c = 0; c < 4; c++) {
       for (let r = 0; r < 4; r++) {
         items.push(`${label}[${formatHexByte(before[r][c])}]→${formatHexByte(after[r][c])}`);
       }
@@ -119,19 +119,23 @@ function buildCalculations(
 
   if (op === "MixColumns" || op === "InvMixColumns") {
     const coeffs = op === "MixColumns" ? MIX_COLUMNS_MATRIX : INV_MIX_COLUMNS_MATRIX;
-    return [0, 1, 2, 3].map((r) => {
-      const terms = coeffs[r].map((coef, rowIdx) => {
-        const val = formatHexByte(before[rowIdx][0]);
-        return coef === 1 ? val : `(${formatHexByte(coef)}·${val})`;
-      });
-      return `${terms.join("⊕")}=${formatHexByte(after[r][0])}`;
-    });
+    const items: string[] = [];
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        const terms = coeffs[r].map((coef, rowIdx) => {
+          const val = formatHexByte(before[rowIdx][c]);
+          return coef === 1 ? val : `(${formatHexByte(coef)}·${val})`;
+        });
+        items.push(`${terms.join("⊕")}=${formatHexByte(after[r][c])}`);
+      }
+    }
+    return items;
   }
 
   // AddRoundKey
   const items: string[] = [];
   if (roundKey) {
-    for (let c = 0; c < 2; c++) {
+    for (let c = 0; c < 4; c++) {
       for (let r = 0; r < 4; r++) {
         items.push(
           `${formatHexByte(before[r][c])}⊕${formatHexByte(roundKey[r][c])}=${formatHexByte(after[r][c])}`,
