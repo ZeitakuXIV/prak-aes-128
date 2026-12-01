@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { gmul, INV_SBOX, SBOX } from "./gf256";
 import { expandKey } from "./keyExpansion";
 import {
@@ -389,7 +388,7 @@ export function encryptAes128(req: AesEncryptRequest): AesTraceResponse {
         })();
 
   const ivBytes =
-    cipherMode === "CBC" ? parseIv(req.iv, false) ?? new Uint8Array(randomBytes(16)) : undefined;
+    cipherMode === "CBC" ? parseIv(req.iv, false) ?? crypto.getRandomValues(new Uint8Array(16)) : undefined;
 
   const { roundKeysBytes, trace: keyExpansion } = expandKey(keyBytes, "encrypt");
   const roundKeyMatrices = roundKeysBytes.map((rk) => bytesToByteMatrix(rk));
