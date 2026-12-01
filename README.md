@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AESLab — Project Praktikum Kriptografi (AES-128)
 
-## Getting Started
+**AESLab** adalah aplikasi web interaktif untuk enkripsi, dekripsi, dan visualisasi *step-by-step trace* algoritma **AES-128 (NIST FIPS-197)**. Seluruh inti algoritma — mulai dari aritmetika $\text{GF}(2^8)$, S-Box / Inverse S-Box, `KeyExpansion`, `SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey`, mode operasi (`ECB` & `CBC`), hingga padding `PKCS#7` — dibangun sendiri dari nol tanpa menggunakan library kriptografi instan.
 
-First, run the development server:
+---
+
+## Anggota Kelompok
+
+| No | Nama | NPM | Peran / Kontribusi |
+| :-: | :--- | :--- | :--- |
+| 1 | Nurrizal | `<!-- Lengkapi NPM -->` | `<!-- Lengkapi peran -->` |
+| 2 | Farah | `<!-- Lengkapi NPM -->` | `<!-- Lengkapi peran -->` |
+| 3 | Aulia | `<!-- Lengkapi NPM -->` | `<!-- Lengkapi peran -->` |
+
+---
+
+## Fitur Utama
+
+- **Implementasi AES-128 Mandiri (NIST FIPS-197):**
+  - Mendukung enkripsi dan dekripsi 128-bit (`Nb = 4`, `Nk = 4`, `Nr = 10`).
+  - Terverifikasi identik 100% dengan test vector standar **NIST FIPS-197 Appendix B**.
+  - Mendukung mode **ECB** & **CBC** (dengan input IV manual atau acak CSPRNG) serta padding **None** & **PKCS#7**.
+- **Step-by-Step Trace Interaktif (Blok Pertama):**
+  - **Key Expansion (`K0–K10`):** Menampilkan rincian derivasi tiap kunci (`RotWord`, `SubWord`, `Rcon`, XOR) beserta **tabel AES S-Box (16×16)** yang meng-highlight 4 byte lookup aktif secara dinamis.
+  - **Inisiasi / Round 0 (`K0` / `K10`):** Visualisasi matriks 4×4 `AddRoundKey` awal.
+  - **Ronde 1–9 & Ronde 10 Final:** Menampilkan matriks state masuk dari ronde sebelumnya, kartu perhitungan tiap transformasi (`SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey`, serta inversnya pada mode dekripsi) lengkap hingga 16 byte, dan box hasil akhir pada Ronde 10.
+- **Verifikasi Otomatis:** Tombol **Vektor NIST** untuk mengisi test vector standar dan tombol **Uji Dekripsi / Uji Enkripsi** untuk verifikasi *round-trip*.
+- **REST API & Dokumentasi Swagger:** Endpoint `/api/aes128/encrypt`, `/api/aes128/decrypt`, dan dokumentasi interaktif di `/docs`.
+
+---
+
+## Panduan Menjalankan Aplikasi
+
+### Prasyarat
+- **Node.js** versi 20+ dan **npm**
+
+### 1. Instalasi Dependency
+Clone repository ini lalu masuk ke folder proyek dan jalankan:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Menjalankan Server Development
+```bash
+npm run dev
+```
+Buka browser dan akses:
+- **Aplikasi Web (GUI):** [http://localhost:3000](http://localhost:3000)
+- **Dokumentasi API (Swagger):** [http://localhost:3000/docs](http://localhost:3000/docs)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 3. Menjalankan Unit Test (Verifikasi NIST & Oracle)
+```bash
+npm test
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 4. Build Produksi (Opsional)
+```bash
+npm run build
+npm start
+```
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Panduan Menggunakan Aplikasi
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **Pilih Mode:** Gunakan switcher di bagian atas untuk memilih **Enkripsi (Cipher)** atau **Dekripsi (InvCipher)**.
+2. **Masukkan Data & Kunci:**
+   - Pilih format input (`Hexadecimal` atau `UTF-8 Text` untuk enkripsi; `Hexadecimal` atau `Base64` untuk dekripsi).
+   - Masukkan **Cipher Key 128-bit** (32 karakter hex atau tepat 16 byte UTF-8).
+   - Pilih **Mode Operasi** (`ECB` / `CBC`) dan **Padding** (`None` / `PKCS#7`). Jika memilih `CBC`, Anda bisa mengisi **IV (32 karakter hex)**, klik **Acak IV**, atau membiarkannya kosong saat enkripsi agar IV acak dibuat otomatis.
+   - Klik **Vektor NIST** jika ingin langsung menguji test vector standar FIPS-197 Appendix B.
+3. **Proses & Verifikasi:**
+   - Klik **Enkripsi Sekarang** / **Dekripsi Sekarang** untuk melihat hasil pada panel sebelah kanan.
+   - Klik **Uji Dekripsi** / **Uji Enkripsi** untuk membuktikan hasil enkripsi dapat didekripsi kembali 100% ke data semula.
+4. **Telusuri Step-by-Step Trace:**
+   - Gunakan **sidebar kiri (`Tahapan FIPS-197`)** untuk berpindah antara **Key Expansion**, **Inisiasi / Round 0**, **Ronde 1–9**, dan **Ronde 10 (Final)**.
+   - Di menu **Key Expansion**, klik kartu `K0` sampai `K10` di bagian bawah untuk melihat matriks, langkah derivasi, dan highlight tabel S-Box untuk masing-masing round key.
+   - Di tiap kartu transformasi ronde, gulir (*scroll*) mini box **PERHITUNGAN BYTE** untuk memeriksa seluruh 16 byte perhitungan.
