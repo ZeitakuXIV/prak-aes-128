@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Info } from "lucide-react";
 import {
   AesClientError,
   NIST_VECTOR,
@@ -56,7 +55,6 @@ export default function HomePage() {
 
   const [selectedStage, setSelectedStage] = useState<StageSelection>(1);
   const [trace, setTrace] = useState<AesTraceResponse | null>(null);
-  const [dataSource, setDataSource] = useState<"api" | "fallback" | null>(null);
   const [roundTrip, setRoundTrip] = useState<RoundTripStatus | null>(null);
 
   const [inputError, setInputError] = useState<string | null>(null);
@@ -259,7 +257,6 @@ export default function HomePage() {
               );
 
         setTrace(res.data);
-        setDataSource(res.source);
         if (cMode === "CBC" && res.data.meta.ivHex) {
           setIvValue(res.data.meta.ivHex);
         }
@@ -316,7 +313,6 @@ export default function HomePage() {
           controller.signal
         );
         setTrace(res.data);
-        setDataSource(res.source);
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") return;
       }
@@ -512,25 +508,11 @@ export default function HomePage() {
 
   return (
     <div className="aes-canvas min-h-screen flex flex-col">
-      <TopNavbar dataSource={dataSource} />
+      <TopNavbar />
       <ToastNotification toast={toast} onClose={() => setToast(null)} />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 sm:px-6 min-w-0">
         <HeroModeSwitcher mode={mode} onModeChange={handleModeChange} />
-
-        {dataSource === "fallback" ? (
-          <div className="mb-5 flex items-center gap-2.5 rounded-[14px] border border-[#0071E3]/20 bg-[#0071E3]/[0.06] px-4 py-2.5 text-[12.5px] text-[#1D1D1F]">
-            <Info className="h-4 w-4 shrink-0 text-[#0071E3]" aria-hidden="true" />
-            <span>
-              Endpoint backend{" "}
-              <code className="font-mono text-[#0066CC]">
-                /api/aes128/{mode}
-              </code>{" "}
-              belum tersedia di server lokal—menampilkan hasil simulasi NIST
-              FIPS-197 lokal agar seluruh trace tetap dapat diuji.
-            </span>
-          </div>
-        ) : null}
 
         <div className="space-y-6">
           <ControlOutputDeck

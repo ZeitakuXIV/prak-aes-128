@@ -82,18 +82,24 @@ export function base64ToBytes(raw: string): Uint8Array {
       "Format input Base64 tidak valid.",
     );
   }
-  const buf = Buffer.from(cleaned, "base64");
-  if (buf.toString("base64") !== cleaned) {
-    throw new CryptoInputError(
-      "INVALID_BASE64_INPUT",
-      "Format input Base64 tidak valid.",
-    );
+  let binary: string;
+  try {
+    binary = atob(cleaned);
+  } catch {
+    throw new CryptoInputError("INVALID_BASE64_INPUT", "Format input Base64 tidak valid.");
   }
-  return new Uint8Array(buf);
+  if (btoa(binary) !== cleaned) {
+    throw new CryptoInputError("INVALID_BASE64_INPUT", "Format input Base64 tidak valid.");
+  }
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString("base64");
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 8192)));
+  }
+  return btoa(chunks.join(""));
 }
 
 /** Map a 16-byte block into a 4x4 state matrix using AES column-major order. */
