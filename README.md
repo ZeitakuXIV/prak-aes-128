@@ -1,16 +1,17 @@
-# AESLab — Project Praktikum Kriptografi (AES-128)
+# Project Praktikum Kriptografi 
+## AESLab (AES-128)
 
-**AESLab** adalah aplikasi web interaktif untuk enkripsi, dekripsi, dan visualisasi *step-by-step trace* algoritma **AES-128 (NIST FIPS-197)**. Seluruh inti algoritma — mulai dari aritmetika $\text{GF}(2^8)$, S-Box / Inverse S-Box, `KeyExpansion`, `SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey`, mode operasi (`ECB` & `CBC`), hingga padding `PKCS#7` — dibangun sendiri dari nol tanpa menggunakan library kriptografi instan.
+AESLab merupakan aplikasi web interaktif untuk melakukan enkripsi dan dekripsi menggunakan algoritma **AES-128 (NIST FIPS-197)**. Aplikasi ini juga menyediakan visualisasi proses enkripsi dan dekripsi secara bertahap (*step-by-step trace*). Setiap proses dalam algoritma AES diimplementasikan dari awal, mulai dari aritmetika GF(2⁸), S-Box dan Inverse S-Box, KeyExpansion, SubBytes, ShiftRows, MixColumns, dan AddRoundKey, hingga mode operasi ECB dan CBC serta padding PKCS#7.
 
 ---
 
 ## Anggota Kelompok
 
 | No | Nama | NPM | Peran / Kontribusi |
-| :-: | :--- | :--- | :--- |
-| 1 | Nurrizal | `<!-- Lengkapi NPM -->` | `<!-- Lengkapi peran -->` |
-| 2 | Farah | `<!-- Lengkapi NPM -->` | `<!-- Lengkapi peran -->` |
-| 3 | Aulia | `<!-- Lengkapi NPM -->` | `<!-- Lengkapi peran -->` |
+| :-: | :------ | :------ | :--- |
+| 1 | M. Nurrizal Zid Maulana  | 140810240054 | Pengembangan backend, implementasi AES-128, API, dan pengujian unit |
+| 2 | Ibnaty Farah Rabbany | 140810240022 | Pengujian fungsional, validasi hasil, dan penyusunan laporan |
+| 3 | Aulia Fadhila Mumtaza | 140810240005 | Pengembangan frontend dan visualisasi proses AES |
 
 ---
 
@@ -25,7 +26,6 @@
   - **Inisiasi / Round 0 (`K0` / `K10`):** Visualisasi matriks 4×4 `AddRoundKey` awal.
   - **Ronde 1–9 & Ronde 10 Final:** Menampilkan matriks state masuk dari ronde sebelumnya, kartu perhitungan tiap transformasi (`SubBytes`, `ShiftRows`, `MixColumns`, `AddRoundKey`, serta inversnya pada mode dekripsi) lengkap hingga 16 byte, dan box hasil akhir pada Ronde 10.
 - **Verifikasi Otomatis:** Tombol **Vektor NIST** untuk mengisi test vector standar dan tombol **Uji Dekripsi / Uji Enkripsi** untuk verifikasi *round-trip*.
-- **REST API & Dokumentasi Swagger:** Endpoint `/api/aes128/encrypt`, `/api/aes128/decrypt`, dan dokumentasi interaktif di `/docs`.
 
 ---
 
