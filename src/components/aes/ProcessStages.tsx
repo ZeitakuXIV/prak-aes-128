@@ -852,12 +852,13 @@ export function ProcessStages({
 
 function Footer() {
   return (
-    <footer className="pt-2 pb-4 flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#6E6E73]">
-      <span>
-        AESLab · Praktikum Kriptografi · NIST FIPS-197 AES-128 (Nb=4, Nk=4,
-        Nr=10)
-      </span>
-      <span>Nurrizal, Farah, Aulia</span>
+    <footer className="flex flex-col gap-4 pt-2 pb-4 text-[11.5px] text-[#6E6E73] sm:flex-row sm:items-start sm:justify-between">
+      <span className="font-semibold text-[#1D1D1F]">Praktikum Kriptografi</span>
+      <ul className="space-y-1 sm:text-right">
+        <li>Aulia Fadhila Mumtaza · 140810240005</li>
+        <li>Ibnaty Farah Rabbany · 140810240022</li>
+        <li>M. Nurrizal Zid Maulana · 140810240054</li>
+      </ul>
     </footer>
   );
 }
