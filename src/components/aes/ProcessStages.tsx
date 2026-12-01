@@ -539,7 +539,7 @@ export function ProcessStages({
 
           <div className="space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6E6E73]">
-              Pilih Round Key untuk Melihat Rincian &amp; Highlight S-Box
+              Pilih Round Key untuk Melihat Rincian
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
               {orderedRoundKeys.map((rk) => {
@@ -579,6 +579,41 @@ export function ProcessStages({
               })}
             </div>
           </div>
+
+          {trace.keyExpansion.rconTable?.length ? (
+            <div className="overflow-x-auto rounded-[14px] border border-[#1D1D1F]/[0.07]">
+              <table className="w-full text-left text-[12px] text-[#1D1D1F]">
+                <caption className="bg-white/75 px-3 py-2.5 text-left font-semibold">
+                  Konstanta ronde Rcon
+                </caption>
+                <thead className="bg-[#F5F5F7] text-[#6E6E73]">
+                  <tr>
+                    <th scope="col" className="px-3 py-2">Ronde</th>
+                    <th scope="col" className="px-3 py-2">Byte</th>
+                    <th scope="col" className="px-3 py-2">Word</th>
+                    <th scope="col" className="px-3 py-2">Perhitungan</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono tabular-nums">
+                  {trace.keyExpansion.rconTable.map((entry) => {
+                    const isActive = entry.round === kIdx;
+                    return (
+                      <tr
+                        key={entry.round}
+                        aria-current={isActive ? "true" : undefined}
+                        className={isActive ? "bg-[#0071E3]/[0.08] font-semibold text-[#0066CC]" : "bg-white/75"}
+                      >
+                        <th scope="row" className="px-3 py-2">K{entry.round}</th>
+                        <td className="px-3 py-2">{entry.rcByteHex.toUpperCase()}</td>
+                        <td className="px-3 py-2">{entry.wordHex.toUpperCase()}</td>
+                        <td className="whitespace-nowrap px-3 py-2">{entry.formula}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </section>
 
         <Footer />
